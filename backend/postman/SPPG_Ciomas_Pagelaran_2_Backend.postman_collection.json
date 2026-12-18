@@ -1,0 +1,777 @@
+{
+  "info": {
+    "_postman_id": "a7c1f2e0-5b8d-4e92-9c31-2026sppgciomas",
+    "name": "SPPG Ciomas Pagelaran 2 — Backend REST API v1",
+    "description": "Koleksi endpoint lengkap Backend Sistem Presensi Digital & Monitoring Operasional SPPG Ciomas Pagelaran 2 (Badan Gizi Nasional RI).\n\nCara Pakai:\n1. Pastikan server backend aktif di http://localhost:4000 (`npm run dev`).\n2. Jalankan request `2. Auth > POST Login Admin` — token JWT otomatis tersimpan ke variabel `{{token}}`.\n3. Seluruh endpoint admin otomatis memakai header `Authorization: Bearer {{token}}`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000/api/v1",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "createdStaffId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "createdUnitId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "createdAttendanceId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. System & Health",
+      "item": [
+        {
+          "name": "GET Health Check",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Memeriksa status server Express.js dan konektivitas aktif MySQL pool."
+          }
+        },
+        {
+          "name": "GET Unknown Route (Test 404 Envelope)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/tidak-ada",
+              "host": ["{{baseUrl}}"],
+              "path": ["tidak-ada"]
+            },
+            "description": "Menguji standard response envelope untuk status HTTP 404 Not Found."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Auth (Admin JWT)",
+      "item": [
+        {
+          "name": "POST Login Admin (Auto-Save Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "if (json && json.success && json.data && json.data.token) {",
+                  "    pm.collectionVariables.set('token', json.data.token);",
+                  "    console.log('JWT token berhasil disimpan ke variabel {{token}}');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"admin123\",\n  \"remember_me\": false\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Login portal admin. Akun demo: admin/admin123, admin.sppg/admin2026, koordinator/sppg2026. Token otomatis tersimpan ke {{token}}."
+          }
+        },
+        {
+          "name": "GET Current Admin Profile (/auth/me)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "me"]
+            },
+            "description": "Memvalidasi JWT Bearer Token aktif dan mengembalikan profil admin."
+          }
+        },
+        {
+          "name": "POST Logout Admin",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "logout"]
+            },
+            "description": "Mengonfirmasi pengakhiran sesi admin."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Public Staff Attendance (Halaman /)",
+      "item": [
+        {
+          "name": "GET Attendance Bootstrap (Publik)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/public/attendance-bootstrap",
+              "host": ["{{baseUrl}}"],
+              "path": ["public", "attendance-bootstrap"]
+            },
+            "description": "Mengambil daftar pegawai aktif (tanpa NIP) dan konfigurasi geofence aktif untuk layar HP staf."
+          }
+        },
+        {
+          "name": "POST Presensi Masuk (Dalam Radius)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.success && json.data && json.data.id) {",
+                  "    pm.collectionVariables.set('createdAttendanceId', String(json.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"staff_id\": 3,\n  \"attendance_type\": \"Masuk\",\n  \"latitude\": -6.598120,\n  \"longitude\": 106.756885\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/attendance/check",
+              "host": ["{{baseUrl}}"],
+              "path": ["attendance", "check"]
+            },
+            "description": "Mencatat presensi Masuk dengan koordinat dalam radius 50m kantor SPPG."
+          }
+        },
+        {
+          "name": "POST Presensi Pulang (Dalam Radius)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"staff_id\": 3,\n  \"attendance_type\": \"Pulang\",\n  \"latitude\": -6.598120,\n  \"longitude\": 106.756885\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/attendance/check",
+              "host": ["{{baseUrl}}"],
+              "path": ["attendance", "check"]
+            },
+            "description": "Memperbarui check_out_at untuk log presensi Masuk hari ini."
+          }
+        },
+        {
+          "name": "POST Presensi Masuk (Test 422 Di Luar Radius)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"staff_id\": 3,\n  \"attendance_type\": \"Masuk\",\n  \"latitude\": -6.600500,\n  \"longitude\": 106.759000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/attendance/check",
+              "host": ["{{baseUrl}}"],
+              "path": ["attendance", "check"]
+            },
+            "description": "Menguji penolakan Haversine geofence (422 OUT_OF_GEOFENCE) saat posisi di luar radius."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Monitoring Dashboard & Attendance Logs",
+      "item": [
+        {
+          "name": "GET Monitoring Dashboard (Demo 2026-11-25)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/monitoring?date=2026-11-25",
+              "host": ["{{baseUrl}}"],
+              "path": ["dashboard", "monitoring"],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "2026-11-25"
+                }
+              ]
+            },
+            "description": "Mengambil 4 KPI Card harian dan 7 log presensi demo tanggal 2026-11-25."
+          }
+        },
+        {
+          "name": "GET Monitoring Dashboard (Filter Search & Unit)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/monitoring?date=2026-11-25&search=Tina&unit=Unit Pemorsian",
+              "host": ["{{baseUrl}}"],
+              "path": ["dashboard", "monitoring"],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "2026-11-25"
+                },
+                {
+                  "key": "search",
+                  "value": "Tina"
+                },
+                {
+                  "key": "unit",
+                  "value": "Unit Pemorsian"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST Input Staf Backup (Pengganti)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.success && json.data && json.data.id) {",
+                  "    pm.collectionVariables.set('createdAttendanceId', String(json.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"backup_name\": \"Tina\",\n  \"replaced_staff_id\": 1,\n  \"unit_id\": 1,\n  \"check_in_at\": \"06:00:00\",\n  \"check_out_at\": \"14:00:00\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/attendance/backup",
+              "host": ["{{baseUrl}}"],
+              "path": ["attendance", "backup"]
+            },
+            "description": "Mencatat kehadiran staf pengganti (Backup) yang menggantikan staf tetap tertentu."
+          }
+        },
+        {
+          "name": "POST Input Pengecualian (Sakit / Izin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.success && json.data && json.data.id) {",
+                  "    pm.collectionVariables.set('createdAttendanceId', String(json.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"staff_id\": 1,\n  \"exception_type\": \"Sakit\",\n  \"exception_reason\": \"Sakit resmi tercatat di portal admin\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/attendance/exception",
+              "host": ["{{baseUrl}}"],
+              "path": ["attendance", "exception"]
+            },
+            "description": "Mencatat ketidakhadiran staf tetap (Sakit atau Izin)."
+          }
+        },
+        {
+          "name": "DELETE Log Presensi by ID",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/attendance/{{createdAttendanceId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["attendance", "{{createdAttendanceId}}"]
+            },
+            "description": "Menghapus baris log presensi berdasarkan ID (otomatis memakai {{createdAttendanceId}})."
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Master Data Pegawai (Tanpa NIP)",
+      "item": [
+        {
+          "name": "GET Daftar Pegawai",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/staff?page=1&limit=5",
+              "host": ["{{baseUrl}}"],
+              "path": ["staff"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "5"
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "unit",
+                  "value": "Semua",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST Tambah Pegawai Baru",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.success && json.data && json.data.id) {",
+                  "    pm.collectionVariables.set('createdStaffId', String(json.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Dina Kartika\",\n  \"unit_id\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/staff",
+              "host": ["{{baseUrl}}"],
+              "path": ["staff"]
+            }
+          }
+        },
+        {
+          "name": "PUT Update Pegawai",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Dina Kartika Putri\",\n  \"unit_id\": 3,\n  \"employment_status\": \"Aktif\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/staff/{{createdStaffId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["staff", "{{createdStaffId}}"]
+            }
+          }
+        },
+        {
+          "name": "DELETE Hapus Pegawai",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/staff/{{createdStaffId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["staff", "{{createdStaffId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Master Unit & Jam Kerja",
+      "item": [
+        {
+          "name": "GET Daftar Unit Kerja (Semua)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/units?page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["units"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET Daftar Unit Kerja (Filter Mandiri)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/units?category=Mandiri",
+              "host": ["{{baseUrl}}"],
+              "path": ["units"],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "Mandiri"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST Tambah Unit Kerja Baru",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.success && json.data && json.data.id) {",
+                  "    pm.collectionVariables.set('createdUnitId', String(json.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"unit_name\": \"Unit Pengemasan\",\n  \"category_type\": \"Operasional Tim\",\n  \"check_in_schedule\": \"07:00\",\n  \"planned_staff_count\": 2,\n  \"icon_name\": \"Package\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/units",
+              "host": ["{{baseUrl}}"],
+              "path": ["units"]
+            }
+          }
+        },
+        {
+          "name": "PUT Update Unit Kerja",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"unit_name\": \"Unit Pengemasan Utama\",\n  \"category_type\": \"Operasional Tim\",\n  \"check_in_schedule\": \"06:45\",\n  \"planned_staff_count\": 3\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/units/{{createdUnitId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["units", "{{createdUnitId}}"]
+            }
+          }
+        },
+        {
+          "name": "DELETE Hapus Unit Kerja",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/units/{{createdUnitId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["units", "{{createdUnitId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Titik Lokasi & Geofence",
+      "item": [
+        {
+          "name": "GET Konfigurasi Geofence",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/geofence",
+              "host": ["{{baseUrl}}"],
+              "path": ["geofence"]
+            }
+          }
+        },
+        {
+          "name": "PUT Update Titik Lokasi & Radius Geofence",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"location_name\": \"SPPG Ciomas Pagelaran 2 (Gedung Utama)\",\n  \"office_address\": \"Jl. Raya Pagelaran No. 42, RT 02 / RW 07, Kel. Pagelaran, Kec. Ciomas, Kabupaten Bogor, Jawa Barat 16610\",\n  \"latitude\": -6.598123,\n  \"longitude\": 106.75689,\n  \"radius_meters\": 50,\n  \"is_geofence_active\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/geofence",
+              "host": ["{{baseUrl}}"],
+              "path": ["geofence"]
+            }
+          }
+        },
+        {
+          "name": "POST Reset Geofence ke Default SPPG",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/geofence/reset",
+              "host": ["{{baseUrl}}"],
+              "path": ["geofence", "reset"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Pelaporan A4 & Ekspor CSV (5 Kolom)",
+      "item": [
+        {
+          "name": "GET Rekap Presensi (Bulan Lalu / Paginasi)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/attendance?period=bulan_lalu&page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["reports", "attendance"],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "bulan_lalu"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET Rekap Presensi (Mode Cetak A4 - all=true)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/attendance?period=bulan_lalu&all=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["reports", "attendance"],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "bulan_lalu"
+                },
+                {
+                  "key": "all",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET Rekap Presensi (Filter Custom Date & Status)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/attendance?period=custom&start_date=2026-11-01&end_date=2026-11-30&status=Backup / Izin&all=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["reports", "attendance"],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "custom"
+                },
+                {
+                  "key": "start_date",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "end_date",
+                  "value": "2026-11-30"
+                },
+                {
+                  "key": "status",
+                  "value": "Backup / Izin"
+                },
+                {
+                  "key": "all",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET Export CSV 5 Kolom Inti",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/attendance/export.csv?period=bulan_lalu",
+              "host": ["{{baseUrl}}"],
+              "path": ["reports", "attendance", "export.csv"],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "bulan_lalu"
+                }
+              ]
+            },
+            "description": "Mengunduh file Rekap_Presensi_5Kolom_SPPG_Ciomas.csv berformat UTF-8 BOM tepat 5 kolom inti."
+          }
+        }
+      ]
+    }
+  ]
+}

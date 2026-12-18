@@ -1,0 +1,32 @@
+{
+  "name": "sppg-presensi-backend",
+  "version": "1.0.0",
+  "description": "Backend REST API Sistem Presensi Digital & Monitoring Operasional SPPG Ciomas Pagelaran 2 (Pure SQL via mysql2/promise)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js"
+  },
+  "keywords": [
+    "sppg",
+    "presensi",
+    "express",
+    "mysql2",
+    "rest-api"
+  ],
+  "license": "ISC",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "morgan": "^1.10.0",
+    "mysql2": "^3.11.5"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9"
+  }
+}
