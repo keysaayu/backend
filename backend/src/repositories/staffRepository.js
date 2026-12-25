@@ -29,7 +29,7 @@ async function findAllStaff({ search, unit, status, limit, offset }, executor = 
   const [countRows] = await executor.execute(
     `SELECT COUNT(*) AS total
      FROM staff_members sm
-     LEFT JOIN work_units wu ON wu.id = sm.unit_id
+     LEFT JOIN work_units wu ON wu.id = sm.unit_id AND wu.is_active = 1
      WHERE ${whereClause}`,
     params
   );
@@ -40,11 +40,11 @@ async function findAllStaff({ search, unit, status, limit, offset }, executor = 
     `SELECT
        sm.id,
        sm.full_name,
-       sm.unit_id,
-       sm.unit_label,
+       CASE WHEN wu.id IS NOT NULL THEN sm.unit_id ELSE NULL END AS unit_id,
+       COALESCE(wu.unit_name, '') AS unit_label,
        sm.employment_status
      FROM staff_members sm
-     LEFT JOIN work_units wu ON wu.id = sm.unit_id
+     LEFT JOIN work_units wu ON wu.id = sm.unit_id AND wu.is_active = 1
      WHERE ${whereClause}
      ORDER BY sm.id ASC
      LIMIT ? OFFSET ?`,
@@ -56,10 +56,15 @@ async function findAllStaff({ search, unit, status, limit, offset }, executor = 
 
 async function findActiveStaffForBootstrap(executor = pool) {
   const [rows] = await executor.execute(
-    `SELECT id, full_name, unit_id, unit_label
-     FROM staff_members
-     WHERE is_active = 1 AND employment_status = 'Aktif'
-     ORDER BY id ASC`,
+    `SELECT
+       sm.id,
+       sm.full_name,
+       CASE WHEN wu.id IS NOT NULL THEN sm.unit_id ELSE NULL END AS unit_id,
+       COALESCE(wu.unit_name, '') AS unit_label
+     FROM staff_members sm
+     LEFT JOIN work_units wu ON wu.id = sm.unit_id AND wu.is_active = 1
+     WHERE sm.is_active = 1 AND sm.employment_status = 'Aktif'
+     ORDER BY sm.id ASC`,
     []
   );
   return rows;
@@ -75,16 +80,15 @@ async function getStaffSummary(executor = pool) {
   );
 
   const [unitRows] = await executor.execute(
-    `SELECT unit_label
-     FROM staff_members
-     WHERE is_active = 1 AND employment_status = 'Aktif'
-     GROUP BY unit_label
-     ORDER BY MIN(id) ASC`,
+    `SELECT unit_name
+     FROM work_units
+     WHERE is_active = 1
+     ORDER BY id ASC`,
     []
   );
 
   const placementLabels = unitRows.map((row) =>
-    String(row.unit_label || '').replace(/^Unit\s+/i, '').trim()
+    String(row.unit_name || '').replace(/^Unit\s+/i, '').trim()
   );
 
   const counts = countRows[0] || {};
@@ -101,14 +105,14 @@ async function findStaffById(id, executor = pool) {
     `SELECT
        sm.id,
        sm.full_name,
-       sm.unit_id,
-       sm.unit_label,
+       CASE WHEN wu.id IS NOT NULL THEN sm.unit_id ELSE NULL END AS unit_id,
+       COALESCE(wu.unit_name, '') AS unit_label,
        sm.employment_status,
        sm.is_active,
        TIME_FORMAT(wu.check_in_schedule, '%H:%i:%s') AS unit_check_in_schedule,
        wu.unit_name AS work_unit_name
      FROM staff_members sm
-     LEFT JOIN work_units wu ON wu.id = sm.unit_id
+     LEFT JOIN work_units wu ON wu.id = sm.unit_id AND wu.is_active = 1
      WHERE sm.id = ?
      LIMIT 1`,
     [id]

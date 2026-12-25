@@ -221,16 +221,30 @@ async function deleteUnit(id) {
     throw new AppError('ID unit kerja tidak valid.', 400, 'VALIDATION_ERROR');
   }
 
-  const existing = await unitRepository.findUnitById(unitId);
-  if (!existing) {
-    throw new AppError('Unit kerja tidak ditemukan.', 404, 'UNIT_NOT_FOUND');
-  }
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
 
-  await unitRepository.deleteUnitById(unitId);
-  return {
-    deleted_id: unitId,
-    unit_name: existing.unit_name,
-  };
+    const existing = await unitRepository.findUnitById(unitId, conn);
+    if (!existing) {
+      throw new AppError('Unit kerja tidak ditemukan.', 404, 'UNIT_NOT_FOUND');
+    }
+
+    // Putuskan relasi unit pada pegawai (unit_id = NULL & unit_label kosong) sebelum menghapus unit
+    await unitRepository.clearStaffUnitByUnitId(unitId, conn);
+    await unitRepository.deleteUnitById(unitId, conn);
+
+    await conn.commit();
+    return {
+      deleted_id: unitId,
+      unit_name: existing.unit_name,
+    };
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
 }
 
 module.exports = {

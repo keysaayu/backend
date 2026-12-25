@@ -184,6 +184,16 @@ async function syncStaffUnitLabelByUnitId(unitId, newUnitLabel, executor = pool)
   );
 }
 
+async function clearStaffUnitByUnitId(unitId, executor = pool) {
+  await executor.execute(
+    `UPDATE staff_members
+     SET unit_id = NULL,
+         unit_label = ''
+     WHERE unit_id = ?`,
+    [unitId]
+  );
+}
+
 async function deleteUnitById(id, executor = pool) {
   const [result] = await executor.execute(
     `DELETE FROM work_units WHERE id = ?`,
@@ -200,5 +210,6 @@ module.exports = {
   createUnit,
   updateUnitById,
   syncStaffUnitLabelByUnitId,
+  clearStaffUnitByUnitId,
   deleteUnitById,
 };
